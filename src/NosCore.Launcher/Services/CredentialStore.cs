@@ -8,13 +8,14 @@ namespace NosCore.Launcher.Services;
 /// credential. The Electron launcher this replaces kept passwords as cleartext
 /// JSON in the user profile; Credential Manager keeps them encrypted, scoped to
 /// the Windows account, and — unlike a DPAPI blob in our own file — visible and
-/// revocable by the user in a place they already know to look.
+/// revocable by the user in a place they already know to look. Each entry belongs
+/// to one server, so a password never goes to a server it was not typed for.
 /// </summary>
 public static class CredentialStore
 {
     private const string TargetPrefix = "NosCore.Launcher";
 
-    public static void Save(string username, string password)
+    public static void Save(string server, string username, string password)
     {
         var blob = Encoding.Unicode.GetBytes(password);
         var handle = GCHandle.Alloc(blob, GCHandleType.Pinned);
@@ -23,7 +24,7 @@ public static class CredentialStore
             var credential = new Credential
             {
                 Type = CredentialType.Generic,
-                TargetName = TargetName(username),
+                TargetName = TargetName(server, username),
                 UserName = username,
                 CredentialBlob = handle.AddrOfPinnedObject(),
                 CredentialBlobSize = (uint)blob.Length,
@@ -41,10 +42,10 @@ public static class CredentialStore
         }
     }
 
-    public static string? Load(string username)
+    public static string? Load(string server, string username)
     {
         if (string.IsNullOrWhiteSpace(username)) return null;
-        if (!CredReadW(TargetName(username), CredentialType.Generic, 0, out var handle)) return null;
+        if (!CredReadW(TargetName(server, username), CredentialType.Generic, 0, out var handle)) return null;
 
         try
         {
@@ -65,16 +66,16 @@ public static class CredentialStore
     /// on sign-in with Remember unticked, where there is usually nothing to
     /// delete. A real failure must not be reported to the user as signed out.
     /// </summary>
-    public static bool Delete(string username)
+    public static bool Delete(string server, string username)
     {
         if (string.IsNullOrWhiteSpace(username)) return true;
-        if (CredDeleteW(TargetName(username), CredentialType.Generic, 0)) return true;
+        if (CredDeleteW(TargetName(server, username), CredentialType.Generic, 0)) return true;
         return Marshal.GetLastWin32Error() == ErrorNotFound;
     }
 
     private const int ErrorNotFound = 1168;
 
-    private static string TargetName(string username) => $"{TargetPrefix}:{username}";
+    private static string TargetName(string server, string username) => $"{TargetPrefix}:{server}:{username}";
 
     private enum CredentialType : uint
     {

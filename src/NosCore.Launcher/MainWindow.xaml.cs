@@ -21,7 +21,7 @@ public partial class MainWindow : Window
         viewModel.RequestSettings = ShowSettings;
 
         FitToWorkArea();
-        Loaded += async (_, _) => await viewModel.InitialiseAsync(CancellationToken.None);
+        Loaded += async (_, _) => await viewModel.LoadServerAsync(CancellationToken.None);
     }
 
     /// <summary>
@@ -37,9 +37,9 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, work.Height);
     }
 
-    private Credentials? ShowLogin()
+    private Credentials? ShowLogin(string server)
     {
-        var dialog = new LoginDialog(_viewModel.Username, _viewModel.Settings.RememberMe) { Owner = this };
+        var dialog = new LoginDialog(server, _viewModel.Username, _viewModel.Settings.RememberMe) { Owner = this };
         return dialog.ShowDialog() is true ? dialog.Result : null;
     }
 

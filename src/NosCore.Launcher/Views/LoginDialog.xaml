@@ -10,7 +10,8 @@
 
     <StackPanel Margin="20">
         <TextBlock Text="Sign in to your NosCore account" Style="{StaticResource DialogText}"
-                   Foreground="{StaticResource Text}" Margin="0,0,0,16" />
+                   Foreground="{StaticResource Text}" />
+        <TextBlock x:Name="ServerText" Style="{StaticResource DialogText}" TextWrapping="Wrap" Margin="0,2,0,16" />
 
         <TextBlock Text="Login or email" Style="{StaticResource FieldLabel}" />
         <TextBox x:Name="UsernameBox" />

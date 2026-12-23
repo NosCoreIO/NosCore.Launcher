@@ -58,7 +58,8 @@
                                    Margin="0,0,6,0"
                                    Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisible}}" />
                         <!-- Account glyph goes green once signed in, as the original did. -->
-                        <Button Command="{Binding AccountCommand}" ToolTip="{Binding AccountLabel}">
+                        <Button Command="{Binding AccountCommand}" ToolTip="{Binding AccountLabel}"
+                                AutomationProperties.Name="{Binding AccountAction}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource ChromeGlyph}">
                                     <Style.Triggers>
@@ -71,10 +72,11 @@
                             <Path Data="{StaticResource IconAccount}" Style="{StaticResource ChromeIcon}" />
                         </Button>
                         <Button Command="{Binding EditSettingsCommand}" Style="{StaticResource ChromeGlyph}"
-                                ToolTip="Settings">
+                                ToolTip="Settings" AutomationProperties.Name="Settings">
                             <Path Data="{StaticResource IconSettings}" Style="{StaticResource ChromeIcon}" />
                         </Button>
-                        <Button Click="OnClose" Style="{StaticResource ChromeGlyph}" ToolTip="Close">
+                        <Button Click="OnClose" Style="{StaticResource ChromeGlyph}" ToolTip="Close"
+                                AutomationProperties.Name="Close">
                             <Path Data="{StaticResource IconClose}" Style="{StaticResource ChromeIcon}" />
                         </Button>
                     </StackPanel>
@@ -98,8 +100,10 @@
 
                         <TextBlock Grid.Row="0" Text="{Binding Title}" Style="{StaticResource Heading}" />
 
-                        <TextBlock Grid.Row="1" Text="{Binding Description}" Style="{StaticResource Body}"
-                                   Margin="0,8,20,0" />
+                        <ScrollViewer Grid.Row="1" MaxHeight="140" VerticalScrollBarVisibility="Auto"
+                                      Margin="0,8,20,0">
+                            <TextBlock Text="{Binding Description}" Style="{StaticResource Body}" />
+                        </ScrollViewer>
 
                         <!-- Pipe-separated nav inside a black wash, as before. -->
                         <Border Grid.Row="2" Background="{StaticResource Wash60}" CornerRadius="4"
@@ -137,6 +141,7 @@
                             <StackPanel>
                                 <TextBlock Text="NEWS" FontWeight="Bold" FontSize="12"
                                            Foreground="{StaticResource TextStrong}" Margin="0,0,0,6" />
+                                <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto">
                                 <ItemsControl ItemsSource="{Binding News}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type vm:NewsItem}">
@@ -152,6 +157,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                </ScrollViewer>
                                 <TextBlock Text="Nothing to report right now." Style="{StaticResource Small}"
                                            FontWeight="Normal"
                                            Visibility="{Binding News.Count, Converter={StaticResource ZeroToVisible}}" />
@@ -168,7 +174,8 @@
                             <Button Grid.Row="0" Style="{StaticResource LinkButton}"
                                     Command="{Binding OpenUrlCommand}"
                                     CommandParameter="{Binding CurrentAd.Url}"
-                                    ToolTip="{Binding CurrentAd.Description}">
+                                    ToolTip="{Binding CurrentAd.Description}"
+                                    AutomationProperties.Name="{Binding CurrentAd.Name}">
                                 <Border CornerRadius="10" ClipToBounds="True" Background="{StaticResource Wash40}">
                                     <Grid>
                                         <Image Source="{Binding CurrentAd.ImageUrl}" Stretch="UniformToFill" />
@@ -195,7 +202,8 @@
                                         <Button Style="{StaticResource LinkButton}" Margin="4,0"
                                                 Command="{Binding DataContext.SelectAdCommand,
                                                           RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}" ToolTip="{Binding Description}">
+                                                CommandParameter="{Binding}" ToolTip="{Binding Description}"
+                                                AutomationProperties.Name="{Binding Name}">
                                             <Ellipse Width="8" Height="8" Fill="White" Opacity="0.55" />
                                         </Button>
                                     </DataTemplate>

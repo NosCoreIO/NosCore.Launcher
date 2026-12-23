@@ -5,9 +5,10 @@ namespace NosCore.Launcher.Views;
 
 public partial class LoginDialog : Window
 {
-    public LoginDialog(string username, bool rememberMe)
+    public LoginDialog(string server, string username, bool rememberMe)
     {
         InitializeComponent();
+        ServerText.Text = server;
         UsernameBox.Text = username;
         RememberBox.IsChecked = rememberMe;
 

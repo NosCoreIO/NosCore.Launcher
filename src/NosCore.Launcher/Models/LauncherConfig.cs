@@ -42,7 +42,10 @@ public sealed class AuthConfig
 
     /// <summary>Base address <see cref="ClientTools.NosCoreAuthClient"/> resolves its routes against.</summary>
     [JsonIgnore]
-    public string BaseAddress => Port is 0 ? Url : $"{Url}:{Port}";
+    public string BaseAddress =>
+        Port is not 0 && Uri.TryCreate(Url, UriKind.Absolute, out var address)
+            ? new UriBuilder(address) { Port = Port }.Uri.ToString()
+            : Url;
 }
 
 public sealed class AdConfig

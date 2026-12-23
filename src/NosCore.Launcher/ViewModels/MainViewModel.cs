@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,7 +16,7 @@ public sealed record NewsItem(string Headline, string Url)
     public bool HasUrl => !string.IsNullOrWhiteSpace(Url);
 }
 
-public sealed record AdItem(string ImageUrl, string Url, string Description);
+public sealed record AdItem(string Name, string ImageUrl, string Url, string Description);
 
 public sealed record Credentials(string Username, string Password, string? Mfa, bool Remember);
 
@@ -29,8 +30,8 @@ public sealed partial class MainViewModel : ObservableObject
     private string? _pendingPassword;
     private string? _pendingMfa;
 
-    /// <summary>Set by the view to show the login dialog. A null result means cancelled.</summary>
-    public Func<Credentials?>? RequestCredentials { get; set; }
+    /// <summary>Set by the view to show the login dialog for a server. A null result means cancelled.</summary>
+    public Func<string, Credentials?>? RequestCredentials { get; set; }
 
     /// <summary>Set by the view to show the settings dialog. False means cancelled.</summary>
     public Func<UserSettings, bool>? RequestSettings { get; set; }
@@ -69,11 +70,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AccountLabel))]
+    [NotifyPropertyChangedFor(nameof(AccountAction))]
     private bool _isSignedIn;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PlayCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(AccountCommand), nameof(EditSettingsCommand))]
     private bool _isBusy;
+
+    /// <summary>False while the server is unknown, so nothing signs in to the wrong one.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(AccountCommand))]
+    private bool _isServerKnown;
 
     [ObservableProperty]
     private string _status = string.Empty;
@@ -83,8 +90,21 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string AccountLabel => IsSignedIn ? Username : "Sign in";
 
-    public async Task InitialiseAsync(CancellationToken ct)
+    public string AccountAction => IsSignedIn ? "Sign out" : "Sign in";
+
+    private string Server => _config.Auth.BaseAddress;
+
+    public async Task LoadServerAsync(CancellationToken ct)
     {
+        IsServerKnown = false;
+        IsSignedIn = false;
+        _pendingPassword = null;
+        _pendingMfa = null;
+        _adTimer.Stop();
+        Links.Clear();
+        News.Clear();
+        Ads.Clear();
+
         var result = await _configService.LoadAsync(Settings.ConfigUrl, ct);
         _config = result.Config;
 
@@ -107,9 +127,9 @@ public sealed partial class MainViewModel : ObservableObject
             News.Add(new NewsItem(headline, UrlPolicy.IsWebUrl(url) ? url : string.Empty));
         }
 
-        foreach (var ad in _config.Ads.Values.Where(a => UrlPolicy.IsWebUrl(a.Img)))
+        foreach (var (name, ad) in _config.Ads.Where(a => UrlPolicy.IsWebUrl(a.Value.Img)))
         {
-            Ads.Add(new AdItem(ad.Img, UrlPolicy.IsWebUrl(ad.Url) ? ad.Url : string.Empty, ad.Description));
+            Ads.Add(new AdItem(name, ad.Img, UrlPolicy.IsWebUrl(ad.Url) ? ad.Url : string.Empty, ad.Description));
         }
         CurrentAd = Ads.FirstOrDefault();
         if (Ads.Count > 1)
@@ -134,10 +154,11 @@ public sealed partial class MainViewModel : ObservableObject
         // one at startup would usually mean fetching it twice.
         if (Settings.RememberMe
             && !string.IsNullOrWhiteSpace(Settings.LastUsername)
-            && CredentialStore.Load(Settings.LastUsername) is not null)
+            && CredentialStore.Load(Server, Settings.LastUsername) is not null)
         {
             IsSignedIn = true;
         }
+        IsServerKnown = result.Source is not ConfigSource.Default || string.IsNullOrWhiteSpace(Settings.ConfigUrl);
     }
 
     private void NextAd()
@@ -186,12 +207,12 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanPlay))]
     private void Account()
     {
         if (IsSignedIn)
         {
-            var cleared = CredentialStore.Delete(Username);
+            var cleared = CredentialStore.Delete(Server, Username);
             _pendingPassword = null;
             _pendingMfa = null;
             IsSignedIn = false;
@@ -203,15 +224,27 @@ public sealed partial class MainViewModel : ObservableObject
         SignIn();
     }
 
-    [RelayCommand]
-    private void EditSettings()
+    [RelayCommand(CanExecute = nameof(CanEditSettings))]
+    private async Task EditSettingsAsync()
     {
         if (RequestSettings?.Invoke(Settings) is not true)
         {
             return;
         }
-        _settingsService.Save(Settings);
-        Status = "Settings saved.";
+        if (!TrySaveSettings())
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await LoadServerAsync(CancellationToken.None);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
@@ -220,12 +253,13 @@ public sealed partial class MainViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            if (!IsSignedIn && !SignIn())
+            var needsMfa = Settings.UsesMfa && _pendingMfa is null;
+            if ((!IsSignedIn || needsMfa) && !SignIn())
             {
                 return;
             }
 
-            var password = _pendingPassword ?? CredentialStore.Load(Username);
+            var password = _pendingPassword ?? CredentialStore.Load(Server, Username);
             if (string.IsNullOrEmpty(password))
             {
                 Status = "The saved password is gone — sign in again.";
@@ -234,9 +268,11 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             var launcher = new GameLauncher(message => Status = message);
-            await launcher.LaunchAsync(_config, Settings, Username, password, _pendingMfa, CancellationToken.None);
-            // An MFA code is single-use; a second launch has to ask again.
+            // Dropped before it is sent: the code is single-use even when the launch fails afterwards.
+            var mfa = _pendingMfa;
             _pendingMfa = null;
+            await launcher.LaunchAsync(_config, Settings, Username, password, mfa, CancellationToken.None);
+            TrySaveSettings();
         }
         catch (Exception ex)
         {
@@ -248,11 +284,27 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanPlay() => !IsBusy;
+    private bool CanPlay() => !IsBusy && IsServerKnown;
+
+    private bool CanEditSettings() => !IsBusy;
+
+    private bool TrySaveSettings()
+    {
+        try
+        {
+            _settingsService.Save(Settings);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Status = $"The settings could not be saved: {ex.Message}";
+            return false;
+        }
+    }
 
     private bool SignIn()
     {
-        if (RequestCredentials?.Invoke() is not { } credentials)
+        if (RequestCredentials?.Invoke(Server) is not { } credentials)
         {
             return false;
         }
@@ -260,20 +312,36 @@ public sealed partial class MainViewModel : ObservableObject
         Username = credentials.Username;
         Settings.LastUsername = credentials.Username;
         Settings.RememberMe = credentials.Remember;
-        if (credentials.Remember)
-        {
-            CredentialStore.Save(credentials.Username, credentials.Password);
-        }
-        else
-        {
-            CredentialStore.Delete(credentials.Username);
-        }
-        _settingsService.Save(Settings);
-
+        Settings.UsesMfa = credentials.Mfa is not null;
         _pendingPassword = credentials.Password;
         _pendingMfa = credentials.Mfa;
         IsSignedIn = true;
         Status = string.Empty;
+
+        if (TrySaveSettings() && !TryRemember(credentials))
+        {
+            Status = credentials.Remember
+                ? "Signed in, but the password could not be saved to Credential Manager."
+                : "Signed in, but an earlier saved password could not be removed from Credential Manager.";
+        }
         return true;
+    }
+
+    private bool TryRemember(Credentials credentials)
+    {
+        if (!credentials.Remember)
+        {
+            return CredentialStore.Delete(Server, credentials.Username);
+        }
+
+        try
+        {
+            CredentialStore.Save(Server, credentials.Username, credentials.Password);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 }

@@ -17,7 +17,8 @@ client and starts the game. A WPF app for Windows, not released yet.
 
 1. **Signs in** to the server's web API and gets a short-lived login code.
 2. **Prepares the client.** Copies your `NostaleClientX.exe` under another name, with the server's address and the
-   wrapper import changed. The original is never modified.
+   wrapper import changed. The original is never modified, and another file already
+   using that name is kept as `.bak`.
 3. **Writes `noscore_gf.dll`** next to it, which stands in for the Gameforge wrapper.
 4. **Starts the game** with the login code in its environment.
 
@@ -34,7 +35,8 @@ launcher is needed.
 
 The client's path, the name of the copy, the region, the locale and the configuration address are kept in
 `%LocalAppData%\NosCore.Launcher\settings.json`. A remembered password goes to the Windows Credential Manager, under
-`NosCore.Launcher:<username>`.
+`NosCore.Launcher:<server>:<username>`, and is only used for that server. An account with an MFA code is asked for a new
+one at every launch.
 
 ## launcher.json
 
@@ -58,7 +60,9 @@ a NosCore on this computer. The last file read is kept, so the launcher still op
 
 `Links` and `News` go from a label to an address; news without an address is shown as text. `Ads` turn every 7 seconds.
 Only `http` and `https` addresses are used. `LoginServerIp` is written into the client, whose login port does not change.
-Serve `Auth` over `https` with a trusted certificate on a public server, since passwords go there.
+On a public server, serve both this file and `Auth` over `https` with a trusted certificate: passwords go to `Auth`, and
+this file says where that is. The sign-in window shows the address. When the file cannot be read and was never read
+before, Play stays disabled.
 
 ## Building
 

@@ -30,7 +30,8 @@ public sealed class GameLauncher
             ? parsed
             : RegionType.EN;
 
-        using var auth = new NosCoreAuthClient(config.Auth.BaseAddress, _log);
+        using var auth = new NosCoreAuthClient(config.Auth.BaseAddress);
+        _log($"Signing in to {config.Auth.BaseAddress}");
         var result = await auth.AuthenticateAsync(
             username, password, region.ToString(), settings.Locale, mfa, ct);
         _log($"Signed in as {username}.");
@@ -78,7 +79,17 @@ public sealed class GameLauncher
                 "The patched client name matches the source client — pick a different name so the original stays pristine.");
         }
 
-        File.WriteAllBytes(outputPath, bytes);
+        if (File.Exists(outputPath)
+            && !string.Equals(outputPath, settings.PatchedExePath, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Copy(outputPath, outputPath + ".bak", overwrite: true);
+        }
+
+        // Replacing the entry rather than writing into it keeps the source intact when the name is a link to it.
+        var tmp = outputPath + ".tmp";
+        File.WriteAllBytes(tmp, bytes);
+        File.Move(tmp, outputPath, overwrite: true);
+        settings.PatchedExePath = outputPath;
         _log($"Wrote {outputPath}");
         _log($"Wrote {GfStub.DeployTo(directory)}");
         return outputPath;

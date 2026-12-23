@@ -58,7 +58,7 @@ public sealed class LauncherConfigService
             {
                 var json = await _http.GetStringAsync(configUrl, ct);
                 var config = Parse(json);
-                await WriteCacheAsync(new CacheEntry(configUrl, config), ct);
+                await TryWriteCacheAsync(new CacheEntry(configUrl, config), ct);
                 return new Result(config, ConfigSource.Remote, null);
             }
             catch (Exception ex)
@@ -67,7 +67,7 @@ public sealed class LauncherConfigService
             }
         }
 
-        if (ReadCache() is { } cached && string.Equals(cached.SourceUrl, configUrl, StringComparison.OrdinalIgnoreCase))
+        if (ReadCache() is { } cached && string.Equals(cached.SourceUrl, configUrl, StringComparison.Ordinal))
         {
             return new Result(cached.Config, ConfigSource.Cache, error);
         }
@@ -98,14 +98,21 @@ public sealed class LauncherConfigService
     /// the new bytes land, so cancellation or a crash mid-write would destroy
     /// the last-good copy — losing exactly the offline fallback it exists for.
     /// </summary>
-    private async Task WriteCacheAsync(CacheEntry entry, CancellationToken ct)
+    private async Task TryWriteCacheAsync(CacheEntry entry, CancellationToken ct)
     {
-        var tmp = _cachePath + ".tmp";
-        await using (var stream = File.Create(tmp))
+        try
         {
-            await JsonSerializer.SerializeAsync(stream, entry, Options, ct);
+            var tmp = _cachePath + ".tmp";
+            await using (var stream = File.Create(tmp))
+            {
+                await JsonSerializer.SerializeAsync(stream, entry, Options, ct);
+            }
+            File.Move(tmp, _cachePath, overwrite: true);
         }
-        File.Move(tmp, _cachePath, overwrite: true);
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The configuration just read is still good; only the offline copy is missing.
+        }
     }
 
     private static LauncherConfig Parse(string json) =>
@@ -123,7 +130,9 @@ public sealed class LauncherConfigService
         Description = config.Description ?? string.Empty,
         Links = config.Links ?? new Dictionary<string, string>(),
         News = config.News ?? new Dictionary<string, string>(),
-        Ads = config.Ads ?? new Dictionary<string, AdConfig>(),
+        Ads = (config.Ads ?? new Dictionary<string, AdConfig>())
+            .Where(ad => ad.Value is not null)
+            .ToDictionary(ad => ad.Key, ad => ad.Value),
         Auth = config.Auth ?? new AuthConfig(),
         LoginServerIp = string.IsNullOrWhiteSpace(config.LoginServerIp) ? "127.0.0.1" : config.LoginServerIp,
         BackgroundUrl = config.BackgroundUrl ?? string.Empty,
