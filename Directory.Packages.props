@@ -3,8 +3,8 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="NosCore.ClientTools" Version="0.0.1" />
-    <PackageVersion Include="NosCore.Shared" Version="6.0.2" />
+    <PackageVersion Include="NosCore.Shared" Version="9.1.1" />
   </ItemGroup>
 </Project>

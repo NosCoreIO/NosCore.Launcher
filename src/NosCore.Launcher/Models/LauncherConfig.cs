@@ -22,9 +22,6 @@ public sealed class LauncherConfig
 
     public Dictionary<string, AdConfig> Ads { get; init; } = new();
 
-    /// <summary>Polled for a status line; skipped when empty.</summary>
-    public string StatusUrl { get; init; } = string.Empty;
-
     public AuthConfig Auth { get; init; } = new();
 
     /// <summary>
@@ -39,9 +36,9 @@ public sealed class LauncherConfig
 
 public sealed class AuthConfig
 {
-    public string Url { get; init; } = "https://127.0.0.1";
+    public string Url { get; init; } = "http://127.0.0.1";
 
-    public int Port { get; init; } = 7001;
+    public int Port { get; init; } = 8080;
 
     /// <summary>Base address <see cref="ClientTools.NosCoreAuthClient"/> resolves its routes against.</summary>
     [JsonIgnore]

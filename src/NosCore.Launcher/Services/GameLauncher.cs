@@ -65,8 +65,7 @@ public sealed class GameLauncher
         var directory = Path.GetDirectoryName(settings.ClientExePath)!;
 
         Apply(ClientPatcher.PatchServerAddress(bytes, loginServerIp), required: true);
-        Apply(ClientPatcher.PatchAllowNoArg(bytes), required: false);
-        Apply(ClientPatcher.PatchDefaultToEntwell(bytes), required: false);
+        Apply(ClientPatcher.PatchNoArgToPasswordLogin(bytes), required: false);
 
         var stubPatch = ClientPatcher.PatchImportName(bytes);
         Apply(stubPatch, required: true);

@@ -124,7 +124,6 @@ public sealed class LauncherConfigService
         Links = config.Links ?? new Dictionary<string, string>(),
         News = config.News ?? new Dictionary<string, string>(),
         Ads = config.Ads ?? new Dictionary<string, AdConfig>(),
-        StatusUrl = config.StatusUrl ?? string.Empty,
         Auth = config.Auth ?? new AuthConfig(),
         LoginServerIp = string.IsNullOrWhiteSpace(config.LoginServerIp) ? "127.0.0.1" : config.LoginServerIp,
         BackgroundUrl = config.BackgroundUrl ?? string.Empty,
