@@ -1,0 +1,16 @@
+{
+  "Title": "NosCore",
+  "Description": "A NosTale server running on NosCore.",
+  "LoginServerIp": "127.0.0.1",
+  "BackgroundUrl": "",
+  "Auth": {
+    "Url": "http://127.0.0.1",
+    "Port": 8080
+  },
+  "Links": {
+    "Website": "https://github.com/NosCoreIO/NosCore",
+    "Discord": ""
+  },
+  "News": {},
+  "Ads": {}
+}
